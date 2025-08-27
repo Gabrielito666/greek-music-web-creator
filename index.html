@@ -1,0 +1,511 @@
+<html lang="en" lexid="83"><head lexid="81"><meta charset="UTF-8" lexid="74"><meta name="viewport" content="width=device-width, initial-scale=1.0" lexid="75"><title lexid="76">Document</title><link rel="preconnect" href="https://fonts.googleapis.com" lexid="77"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="true" lexid="78"><link href="https://fonts.googleapis.com/css2?family=Noto+Music&amp;family=Raleway:ital,wght@0,100..900;1,100..900&amp;display=swap" rel="stylesheet" lexid="79"><style lexid="80">
+    .greek-note {
+        font-family: "Noto Music", "Symbola", "Quivira", serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 20px;
+        margin: 5px;
+    }
+
+    .long::before,
+    .short::before {
+        display: inline-block;   /* evita colapso */
+        width: 0.6em;            /* mismo ancho para ambos; ajusta si quieres */
+        text-align: center;      /* centra el "_" */
+        line-height: 1em;        /* alineación consistente */
+        vertical-align: baseline;
+    }
+
+    .long::before { content: "_"; }
+    .short::before { content: "\00a0"; } /* NBSP: espacio no colapsable */
+
+    .music {
+        display: flex;
+        flex-direction: row;
+    }
+
+    .playing-note
+    {
+        background-color: rgba(0, 102, 255, 0.554);
+    }
+    .red-error
+    {
+        background-color: rgba(255, 0, 0, 0.55);
+    }
+    
+    .piece, .piece-creator
+    {
+        border: solid black 2px;
+        margin: 3vw;
+        padding: 2vw;
+    }
+    </style><script type="module">(() => {
+  var __defProp = Object.defineProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+
+  // node_modules/@lek-js/lex/lib/lex/index.js
+  var lex_exports = {};
+  __export(lex_exports, {
+    Fragment: () => Fragment,
+    State: () => State,
+    createElement: () => createElement,
+    default: () => lex_default,
+    mount: () => mount,
+    startClient: () => startClient,
+    useClient: () => useClient,
+    useRef: () => useRef,
+    useState: () => useState
+  });
+  var State = class {
+    constructor(initValue) {
+      this._value = initValue;
+      this.onChangesStack = [];
+    }
+    get() {
+      return this._value;
+    }
+    set(newValue) {
+      this._value = newValue;
+      this.onChangesStack.forEach((fn) => fn(newValue));
+    }
+    valueOf() {
+      return this._value;
+    }
+    toString() {
+      return String(this._value);
+    }
+    appendOnChange(fn) {
+      if (typeof fn === "function") this.onChangesStack.push(fn);
+    }
+  };
+  var useState = (initValue) => {
+    const state = new State(initValue);
+    return [state, (newValue) => {
+      state.set(newValue);
+    }];
+  };
+  var useRef = (initValue) => ({ current: initValue });
+  var flattenChildren = (children) => {
+    const result = [];
+    children.forEach((ch) => {
+      if (Array.isArray(ch)) {
+        result.push(...flattenChildren(ch));
+      } else result.push(ch);
+    });
+    return result;
+  };
+  var lexStates = {
+    counter: 0,
+    clientStack: [],
+    selectMode: true
+  };
+  var createElement = (tag, props = {}, ...children) => {
+    if (!props) props = {};
+    props.lexid = lexStates.counter;
+    if (typeof tag === "string") {
+      const element = lexStates.selectMode ? document.querySelector(`[lexid="${props.lexid}"]`) : document.createElement(tag);
+      Object.entries(props).forEach(([key, value]) => {
+        const prop = {
+          type: "attribute",
+          key,
+          value
+        };
+        if (key.startsWith("on") && typeof value === "function") {
+          prop.key = key.toLowerCase();
+          prop.type = "event";
+        } else if (key === "ref" && value instanceof Object) {
+          props.ref.current = element;
+        } else if (key === "className") {
+          prop.key = "class";
+          prop.type = "attribute";
+        } else if (key === "htmlFor") {
+          prop.key = "for";
+          prop.type = "attribute";
+        } else {
+          prop.key = key.toLowerCase();
+          prop.type = "attribute";
+        }
+        const asignProp = () => {
+          if (prop.type === "attribute") {
+            element.setAttribute(prop.key, prop.value);
+          } else if (prop.type === "event") {
+            element[prop.key] = prop.value;
+          }
+        };
+        asignProp();
+        if (value instanceof State) {
+          value.appendOnChange((newValue) => {
+            prop.value = newValue;
+            asignProp();
+          });
+        }
+      });
+      flattenChildren(children).forEach((ch, i) => {
+        if (lexStates.selectMode) {
+          if (ch instanceof State) {
+            const textNode = element.childNodes[i];
+            ch.appendOnChange((newValue) => {
+              textNode.nodeValue = newValue;
+            });
+          }
+        } else {
+          if (ch instanceof window.Node) element.appendChild(ch);
+          else {
+            const textNode = document.createTextNode(String(ch));
+            element.appendChild(textNode);
+            if (ch instanceof State) {
+              ch.appendOnChange((newValue) => {
+                textNode.nodeValue = newValue;
+              });
+            }
+          }
+        }
+      });
+      lexStates.counter++;
+      return element;
+    } else if (typeof tag === "function") {
+      const element = tag({ ...props, children });
+      if (element instanceof Promise) {
+        throw new Error("Lex.createElement doesn't support async components");
+      }
+      return element;
+    }
+  };
+  var Fragment = ({ children }) => children;
+  var useClient = (handler) => {
+    if (typeof handler === "function") {
+      lexStates.clientStack.push(handler);
+    } else {
+      throw new Error("useClient only accepts functions");
+    }
+  };
+  var startClient = () => {
+    if (lexStates.selectMode) {
+      lexStates.selectMode = false;
+      lexStates.clientStack.forEach((handler) => handler());
+      lexStates.clientStack.length = 0;
+    }
+  };
+  var mount = (mainComponent) => {
+    startClient();
+  };
+  var Lex = { createElement, State, useState, useRef, Fragment, useClient, startClient, mount };
+  var lex_default = Lex;
+
+  // node_modules/@lek-js/lex/index.js
+  var lex_default2 = lex_exports;
+
+  // lib/intervals/index.js
+  var unison = (x) => x;
+  var second = (x) => 9 * x / 8;
+  var third = (x) => 81 * x / 64;
+  var fourth = (x) => 4 * x / 3;
+  var fifth = (x) => 3 * x / 2;
+  var sixth = (x) => 27 * x / 16;
+  var seventh = (x) => 243 * x / 128;
+  var octave = (x) => 2 * x;
+
+  // lib/consts/index.js
+  var notes = [
+    "C1",
+    "D1",
+    "E1",
+    "F1",
+    "G1",
+    "A1",
+    "B1",
+    "C2",
+    "D2",
+    "E2",
+    "F2",
+    "G2",
+    "A2",
+    "B2",
+    "C3"
+  ];
+  var symbols = {
+    C1: "E",
+    D1: "\u{1D229}",
+    E1: "\u{1D22B}",
+    F1: "\u{1D22C}",
+    G1: "\u{1D213}",
+    A1: "C",
+    B1: "K",
+    C2: "\u{1D233}",
+    D2: "\u{1D236}",
+    E2: "\u{1D238}",
+    F2: "N",
+    G2: "\u{1D23C}",
+    A2: "\u{1D23F}",
+    B2: "K'",
+    C3: "\u{1D233}'"
+  };
+  var BASE_FQ = 440;
+  var frequencys = {
+    C1: unison(BASE_FQ),
+    D1: second(BASE_FQ),
+    E1: third(BASE_FQ),
+    F1: fourth(BASE_FQ),
+    G1: fifth(BASE_FQ),
+    A1: sixth(BASE_FQ),
+    B1: seventh(BASE_FQ),
+    C2: octave(BASE_FQ),
+    D2: octave(second(BASE_FQ)),
+    E2: octave(third(BASE_FQ)),
+    F2: octave(fourth(BASE_FQ)),
+    G2: octave(fifth(BASE_FQ)),
+    A2: octave(sixth(BASE_FQ)),
+    B2: octave(seventh(BASE_FQ)),
+    C3: octave(octave(BASE_FQ))
+  };
+
+  // lib/note/index.jsx
+  var Note = ({ fqName, durationName }) => {
+    const fq = frequencys[fqName];
+    return /* @__PURE__ */ lex_default2.createElement(
+      "h1",
+      {
+        className: durationName + " greek-note",
+        fqName,
+        durationName,
+        fq,
+        duration: durationName === "short" ? 250 : 500
+      },
+      symbols[fqName]
+    );
+  };
+  var note_default = Note;
+
+  // lib/play-music/index.js
+  var playMusic = (musicData, callback) => {
+    if (typeof callback === "function") {
+      let callbacksTime = 0;
+      musicData.forEach(({ duration }) => {
+        setTimeout(callback, callbacksTime);
+        callbacksTime += duration;
+      });
+      setTimeout(callback, callbacksTime);
+    }
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let currentTime = audioCtx.currentTime;
+    musicData.forEach((note) => {
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(note.fq, currentTime);
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      const dur = note.duration / 1e3;
+      gainNode.gain.setValueAtTime(0, currentTime);
+      gainNode.gain.linearRampToValueAtTime(0.3, currentTime + 0.01);
+      gainNode.gain.setValueAtTime(0.3, currentTime + dur - 0.02);
+      gainNode.gain.linearRampToValueAtTime(0, currentTime + dur);
+      oscillator.start(currentTime);
+      oscillator.stop(currentTime + dur);
+      currentTime += dur;
+    });
+  };
+
+  // lib/local-pieces/index.jsx
+  var KEY = "__PIECES__";
+  var initPromise = new Promise((resolve) => {
+    useClient(() => {
+      if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, "{}");
+      resolve();
+    });
+  });
+  var setPiece = async (pieceName, pieceComposser, notesArray) => {
+    await initPromise;
+    const notes2 = notesArray.map((n) => ({
+      fqName: n.getAttribute("fqName"),
+      durationName: n.getAttribute("durationName")
+    }));
+    const current = JSON.parse(localStorage.getItem(KEY));
+    current[pieceName] = { pieceName, pieceComposser, notes: notes2 };
+    localStorage.setItem(KEY, JSON.stringify(current));
+  };
+  var removePiece = async (pieceName) => {
+    await initPromise;
+    const current = JSON.parse(localStorage.getItem(KEY));
+    delete current[pieceName];
+    localStorage.setItem(KEY, JSON.stringify(current));
+  };
+  var getPiecesToContainer = async (containerRef) => {
+    await initPromise;
+    const piecesData = JSON.parse(localStorage.getItem(KEY));
+    Object.values(piecesData).forEach(({ pieceName, pieceComposser, notes: notes2 }) => {
+      const piece = /* @__PURE__ */ lex_default2.createElement(piece_default, { name: pieceName, composser: pieceComposser }, ...notes2.map(({ fqName, durationName }) => /* @__PURE__ */ lex_default2.createElement(note_default, { fqName, durationName })));
+      containerRef.current.appendChild(piece);
+    });
+  };
+
+  // lib/piece/index.jsx
+  var useAuditPiece = (musicContainerRef) => () => {
+    const musicContainerChilds = Array.from(musicContainerRef.current.children);
+    const fqNames = musicContainerChilds.map((ch) => ch.getAttribute("fqName"));
+    let lastIntervalIsJump = false;
+    let lastDistance = null;
+    const errorNotes = [];
+    for (let i = 0; i < fqNames.length - 1; i++) {
+      const fqName1 = fqNames[i];
+      const fqName2 = fqNames[i + 1];
+      const distance = notes.indexOf(fqName1) - notes.indexOf(fqName2);
+      if (![0, 1, 2, 3, 4, 7].includes(Math.abs(distance))) {
+        errorNotes.push(musicContainerChilds[i]);
+        errorNotes.push(musicContainerChilds[i + 1]);
+      }
+      if (lastIntervalIsJump && (Math.abs(distance) != 1 || Math.sign(distance) === Math.sign(lastDistance))) {
+        errorNotes.push(musicContainerChilds[i - 1]);
+        errorNotes.push(musicContainerChilds[i]);
+        errorNotes.push(musicContainerChilds[i + 1]);
+      }
+      lastDistance = distance;
+      lastIntervalIsJump = Math.abs(distance) > 1;
+    }
+    errorNotes.forEach((n) => {
+      n.classList.add("red-error");
+    });
+  };
+  var Piece = ({ children, name = "", composser = "" }) => {
+    const selfRef = useRef(null);
+    const buttonRef = useRef(null);
+    const musicContainerRef = useRef(null);
+    const enabledDeleteRef = useRef(null);
+    const deleteButtonRef = useRef(null);
+    const musicData = children.map((ch) => ({
+      fq: +ch.getAttribute("fq"),
+      duration: +ch.getAttribute("duration")
+    }));
+    const playHandler = () => {
+      buttonRef.current.disabled = true;
+      const childrenList = [...children];
+      let lastChildren;
+      const changeNoteCallback = () => {
+        const currentCh = childrenList.shift();
+        if (lastChildren) {
+          lastChildren.classList.remove("playing-note");
+        }
+        if (currentCh) {
+          currentCh.classList.add("playing-note");
+          lastChildren = currentCh;
+        } else {
+          buttonRef.current.disabled = false;
+        }
+      };
+      playMusic(musicData, changeNoteCallback);
+    };
+    const deleteHandler = () => {
+      selfRef.current.remove();
+      removePiece(name);
+    };
+    const enableDeleteHandler = () => {
+      deleteButtonRef.current.disabled = !enabledDeleteRef.current.checked;
+    };
+    return /* @__PURE__ */ lex_default2.createElement("article", { ref: selfRef, className: "piece" }, /* @__PURE__ */ lex_default2.createElement("h3", null, name), /* @__PURE__ */ lex_default2.createElement("h5", null, composser), /* @__PURE__ */ lex_default2.createElement("div", { className: "music", ref: musicContainerRef }, children), /* @__PURE__ */ lex_default2.createElement("button", { ref: buttonRef, onClick: playHandler }, "Play"), /* @__PURE__ */ lex_default2.createElement("button", { onClick: useAuditPiece(musicContainerRef) }, "Revisar"), /* @__PURE__ */ lex_default2.createElement("button", { onClick: deleteHandler, disabled: true, ref: deleteButtonRef }, "Eliminar"), "Permitir Borrar: ", /* @__PURE__ */ lex_default2.createElement("input", { type: "checkbox", ref: enabledDeleteRef, onChange: enableDeleteHandler }));
+  };
+  var piece_default = Piece;
+
+  // lib/piece-creator/index.jsx
+  var NoteButtons = ({ onClick = () => {
+  } }) => {
+    return /* @__PURE__ */ lex_default2.createElement(lex_default2.Fragment, null, notes.map((fqName) => /* @__PURE__ */ lex_default2.createElement("button", { onClick: () => {
+      onClick({ fqName, durationName: "long" });
+    } }, /* @__PURE__ */ lex_default2.createElement(note_default, { fqName, durationName: "long" }))), /* @__PURE__ */ lex_default2.createElement("br", null), notes.map((fqName) => /* @__PURE__ */ lex_default2.createElement("button", { onClick: () => {
+      onClick({ fqName, durationName: "short" });
+    } }, /* @__PURE__ */ lex_default2.createElement(note_default, { fqName, durationName: "short" }))));
+  };
+  var PieceCreator = ({ piecesContainerRef }) => {
+    const musicBoardRef = useRef(null);
+    const composserIptRef = useRef(null);
+    const pieceNameIptRef = useRef(null);
+    const addNoteHandler = ({ fqName, durationName }) => {
+      const noteButtonRef = useRef(null);
+      const deleteNoteHandler = () => {
+        noteButtonRef.current.remove();
+      };
+      const noteButton = /* @__PURE__ */ lex_default2.createElement("button", { ref: noteButtonRef, onClick: deleteNoteHandler }, /* @__PURE__ */ lex_default2.createElement(note_default, { fqName, durationName }));
+      musicBoardRef.current.appendChild(noteButton);
+    };
+    const createHandler = () => {
+      if (!composserIptRef.current.value || !pieceNameIptRef.current.value) {
+        alert("Nombre y compositor pls");
+        return;
+      }
+      const notes2 = Array.from(musicBoardRef.current.children).map((noteButton) => noteButton.children[0]);
+      const namePiece = pieceNameIptRef.current.value;
+      const compossername = composserIptRef.current.value;
+      const piece = /* @__PURE__ */ lex_default2.createElement(piece_default, { name: namePiece, composser: compossername }, ...notes2);
+      piecesContainerRef.current.appendChild(piece);
+      setPiece(namePiece, compossername, notes2);
+      Array.from(musicBoardRef.current.children).forEach((ch) => ch.remove());
+      composserIptRef.current.value = "";
+      pieceNameIptRef.current.value = "";
+    };
+    useClient(() => {
+      getPiecesToContainer(piecesContainerRef);
+    });
+    return /* @__PURE__ */ lex_default2.createElement("div", { className: "piece-creator" }, /* @__PURE__ */ lex_default2.createElement("h1", null, "Creador de M\xFAsica"), /* @__PURE__ */ lex_default2.createElement("h4", null, "Nombre compositor(a):"), /* @__PURE__ */ lex_default2.createElement("input", { type: "text", ref: composserIptRef }), /* @__PURE__ */ lex_default2.createElement("h4", null, "Nombre de la obra:"), /* @__PURE__ */ lex_default2.createElement("input", { type: "text", ref: pieceNameIptRef }), /* @__PURE__ */ lex_default2.createElement("h4", null, "Panel de notas"), /* @__PURE__ */ lex_default2.createElement("section", null, /* @__PURE__ */ lex_default2.createElement(NoteButtons, { onClick: addNoteHandler })), /* @__PURE__ */ lex_default2.createElement("h4", null, "Tu musica:"), /* @__PURE__ */ lex_default2.createElement("section", { ref: musicBoardRef }), /* @__PURE__ */ lex_default2.createElement("button", { onClick: createHandler }, "Crear!"));
+  };
+  var piece_creator_default = PieceCreator;
+
+  // page.jsx
+  var Main = () => {
+    const piecesContainerRef = useRef(null);
+    return /* @__PURE__ */ lex_default2.createElement("main", null, /* @__PURE__ */ lex_default2.createElement(piece_creator_default, { piecesContainerRef }), /* @__PURE__ */ lex_default2.createElement("section", { ref: piecesContainerRef }));
+  };
+  var page_default = Main;
+
+  // layout.jsx
+  var Layout = ({ children }) => /* @__PURE__ */ lex_default2.createElement("html", { lang: "en" }, /* @__PURE__ */ lex_default2.createElement("head", null, /* @__PURE__ */ lex_default2.createElement("meta", { charset: "UTF-8" }), /* @__PURE__ */ lex_default2.createElement("meta", { name: "viewport", content: "width=device-width, initial-scale=1.0" }), /* @__PURE__ */ lex_default2.createElement("title", null, "Document"), /* @__PURE__ */ lex_default2.createElement("link", { rel: "preconnect", href: "https://fonts.googleapis.com" }), /* @__PURE__ */ lex_default2.createElement("link", { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: true }), /* @__PURE__ */ lex_default2.createElement("link", { href: "https://fonts.googleapis.com/css2?family=Noto+Music&family=Raleway:ital,wght@0,100..900;1,100..900&display=swap", rel: "stylesheet" }), /* @__PURE__ */ lex_default2.createElement("style", null, `
+    .greek-note {
+        font-family: "Noto Music", "Symbola", "Quivira", serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 20px;
+        margin: 5px;
+    }
+
+    .long::before,
+    .short::before {
+        display: inline-block;   /* evita colapso */
+        width: 0.6em;            /* mismo ancho para ambos; ajusta si quieres */
+        text-align: center;      /* centra el "_" */
+        line-height: 1em;        /* alineaci\xF3n consistente */
+        vertical-align: baseline;
+    }
+
+    .long::before { content: "_"; }
+    .short::before { content: "\\00a0"; } /* NBSP: espacio no colapsable */
+
+    .music {
+        display: flex;
+        flex-direction: row;
+    }
+
+    .playing-note
+    {
+        background-color: rgba(0, 102, 255, 0.554);
+    }
+    .red-error
+    {
+        background-color: rgba(255, 0, 0, 0.55);
+    }
+    
+    .piece, .piece-creator
+    {
+        border: solid black 2px;
+        margin: 3vw;
+        padding: 2vw;
+    }
+    `)), /* @__PURE__ */ lex_default2.createElement("body", null, children));
+  var layout_default = Layout;
+
+  // <stdin>
+  lex_default2.mount(/* @__PURE__ */ lex_default2.createElement(layout_default, null, /* @__PURE__ */ lex_default2.createElement(page_default, null)));
+})();
+</script></head><body lexid="82"><main lexid="73"><div class="piece-creator" lexid="71"><h1 lexid="0">Creador de Música</h1><h4 lexid="1">Nombre compositor(a):</h4><input type="text" ref="[object Object]" lexid="2"><h4 lexid="3">Nombre de la obra:</h4><input type="text" ref="[object Object]" lexid="4"><h4 lexid="5">Panel de notas</h4><section lexid="67"><button lexid="7"><h1 class="long greek-note" fqname="C1" durationname="long" fq="440" duration="500" lexid="6">E</h1></button><button lexid="9"><h1 class="long greek-note" fqname="D1" durationname="long" fq="495" duration="500" lexid="8">𝈩</h1></button><button lexid="11"><h1 class="long greek-note" fqname="E1" durationname="long" fq="556.875" duration="500" lexid="10">𝈫</h1></button><button lexid="13"><h1 class="long greek-note" fqname="F1" durationname="long" fq="586.6666666666666" duration="500" lexid="12">𝈬</h1></button><button lexid="15"><h1 class="long greek-note" fqname="G1" durationname="long" fq="660" duration="500" lexid="14">𝈓</h1></button><button lexid="17"><h1 class="long greek-note" fqname="A1" durationname="long" fq="742.5" duration="500" lexid="16">C</h1></button><button lexid="19"><h1 class="long greek-note" fqname="B1" durationname="long" fq="835.3125" duration="500" lexid="18">K</h1></button><button lexid="21"><h1 class="long greek-note" fqname="C2" durationname="long" fq="880" duration="500" lexid="20">𝈳</h1></button><button lexid="23"><h1 class="long greek-note" fqname="D2" durationname="long" fq="990" duration="500" lexid="22">𝈶</h1></button><button lexid="25"><h1 class="long greek-note" fqname="E2" durationname="long" fq="1113.75" duration="500" lexid="24">𝈸</h1></button><button lexid="27"><h1 class="long greek-note" fqname="F2" durationname="long" fq="1173.3333333333333" duration="500" lexid="26">N</h1></button><button lexid="29"><h1 class="long greek-note" fqname="G2" durationname="long" fq="1320" duration="500" lexid="28">𝈼</h1></button><button lexid="31"><h1 class="long greek-note" fqname="A2" durationname="long" fq="1485" duration="500" lexid="30">𝈿</h1></button><button lexid="33"><h1 class="long greek-note" fqname="B2" durationname="long" fq="1670.625" duration="500" lexid="32">K'</h1></button><button lexid="35"><h1 class="long greek-note" fqname="C3" durationname="long" fq="1760" duration="500" lexid="34">𝈳'</h1></button><br lexid="36"><button lexid="38"><h1 class="short greek-note" fqname="C1" durationname="short" fq="440" duration="250" lexid="37">E</h1></button><button lexid="40"><h1 class="short greek-note" fqname="D1" durationname="short" fq="495" duration="250" lexid="39">𝈩</h1></button><button lexid="42"><h1 class="short greek-note" fqname="E1" durationname="short" fq="556.875" duration="250" lexid="41">𝈫</h1></button><button lexid="44"><h1 class="short greek-note" fqname="F1" durationname="short" fq="586.6666666666666" duration="250" lexid="43">𝈬</h1></button><button lexid="46"><h1 class="short greek-note" fqname="G1" durationname="short" fq="660" duration="250" lexid="45">𝈓</h1></button><button lexid="48"><h1 class="short greek-note" fqname="A1" durationname="short" fq="742.5" duration="250" lexid="47">C</h1></button><button lexid="50"><h1 class="short greek-note" fqname="B1" durationname="short" fq="835.3125" duration="250" lexid="49">K</h1></button><button lexid="52"><h1 class="short greek-note" fqname="C2" durationname="short" fq="880" duration="250" lexid="51">𝈳</h1></button><button lexid="54"><h1 class="short greek-note" fqname="D2" durationname="short" fq="990" duration="250" lexid="53">𝈶</h1></button><button lexid="56"><h1 class="short greek-note" fqname="E2" durationname="short" fq="1113.75" duration="250" lexid="55">𝈸</h1></button><button lexid="58"><h1 class="short greek-note" fqname="F2" durationname="short" fq="1173.3333333333333" duration="250" lexid="57">N</h1></button><button lexid="60"><h1 class="short greek-note" fqname="G2" durationname="short" fq="1320" duration="250" lexid="59">𝈼</h1></button><button lexid="62"><h1 class="short greek-note" fqname="A2" durationname="short" fq="1485" duration="250" lexid="61">𝈿</h1></button><button lexid="64"><h1 class="short greek-note" fqname="B2" durationname="short" fq="1670.625" duration="250" lexid="63">K'</h1></button><button lexid="66"><h1 class="short greek-note" fqname="C3" durationname="short" fq="1760" duration="250" lexid="65">𝈳'</h1></button></section><h4 lexid="68">Tu musica:</h4><section ref="[object Object]" lexid="69"></section><button lexid="70">Crear!</button></div><section ref="[object Object]" lexid="72"></section></main></body></html>
